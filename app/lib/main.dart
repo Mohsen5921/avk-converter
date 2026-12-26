@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
@@ -55,11 +56,18 @@ class _ConverterHomeState extends State<ConverterHome> {
   Future<void> _convert() async {
     if (_busy) return;
     try {
-      final inputUri = await FFmpegKitConfig.selectDocumentForRead('video/*');
-      if (inputUri == null) return;
-      final input = await FFmpegKitConfig.getSafParameterForRead(inputUri);
-      if (input == null || input.isEmpty) {
-        _show('خواندن فایل انتخاب‌شده ممکن نشد.');
+      // FilePicker copies the selected Android content URI into app cache.
+      // FFmpeg then receives a normal filesystem path instead of an SAF pseudo-path.
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.video,
+        allowMultiple: false,
+        withData: false,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final selected = picked.files.single;
+      final input = selected.path;
+      if (input == null || input.isEmpty || !await File(input).exists()) {
+        _show('خواندن فایل ویدئو ممکن نشد. لطفاً فایل دیگری انتخاب کن.');
         return;
       }
 
@@ -74,24 +82,25 @@ class _ConverterHomeState extends State<ConverterHome> {
         return;
       }
 
-      final uriParts = inputUri.toString().split('/');
       setState(() {
         _busy = true;
         _progress = 0;
-        _inputName = uriParts.isEmpty ? 'ویدئوی انتخاب‌شده' : Uri.decodeComponent(uriParts.last);
+        _inputName = selected.name;
         _status = 'در حال آماده‌سازی تبدیل...';
-        _details = 'ابتدا شتاب‌دهنده سخت‌افزاری گوشی امتحان می‌شود.';
+        _details = 'فایل در حافظه موقت برنامه آماده شده؛ تبدیل آغاز می‌شود.';
         _hardwareTried = true;
       });
 
       await _runConversion(input, output, hardware: true);
     } on PlatformException catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _status = 'خطا در دسترسی به فایل';
         _details = e.message ?? e.code;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _status = 'خطا';
