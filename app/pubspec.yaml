@@ -1,22 +1,19 @@
 name: avk_converter
 description: Offline video converter for Avaye Kavir Orchestra.
 publish_to: none
-version: 1.0.0+1
-
+version: 1.1.0+2
 environment:
   sdk: ">=3.11.0 <4.0.0"
   flutter: ">=3.41.0"
-
 dependencies:
   flutter:
     sdk: flutter
   ffmpeg_kit_flutter_new: ^6.0.2
   file_picker: ^10.3.7
-
+  path_provider: ^2.1.5
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-
 flutter:
   uses-material-design: true
