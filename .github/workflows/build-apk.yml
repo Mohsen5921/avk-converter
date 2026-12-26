@@ -37,7 +37,6 @@ jobs:
           cp app/lib/main.dart build_app/lib/main.dart
           sed -i 's/android:label="avk_converter"/android:label="AVK Converter"/' build_app/android/app/src/main/AndroidManifest.xml
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' build_app/android/app/build.gradle.kts
-          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' build_app/android/app/build.gradle
 
       - name: Resolve packages
         working-directory: build_app
