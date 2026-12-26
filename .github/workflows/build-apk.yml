@@ -1,0 +1,56 @@
+name: Build AVK Converter APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android Flutter project
+        run: flutter create --platforms=android --org ir.avakv --project-name avk_converter build_app
+
+      - name: Install app source
+        run: |
+          cp app/pubspec.yaml build_app/pubspec.yaml
+          mkdir -p build_app/lib
+          cp app/lib/main.dart build_app/lib/main.dart
+          sed -i 's/android:label="avk_converter"/android:label="AVK Converter"/' build_app/android/app/src/main/AndroidManifest.xml
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' build_app/android/app/build.gradle.kts
+          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' build_app/android/app/build.gradle
+
+      - name: Resolve packages
+        working-directory: build_app
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: build_app
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVK-Converter-APK
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
