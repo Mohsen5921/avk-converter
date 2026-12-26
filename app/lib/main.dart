@@ -37,6 +37,7 @@ class ConverterHome extends StatefulWidget {
 
 class _ConverterHomeState extends State<ConverterHome> {
   bool _busy = false;
+  bool _picking = false;
   double _progress = 0;
   String _status = 'برای شروع، ویدئوها را انتخاب کن';
   String _details = 'تبدیل داخل گوشی انجام می‌شود؛ نیازی به اینترنت نیست.';
@@ -47,7 +48,8 @@ class _ConverterHomeState extends State<ConverterHome> {
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _convert() async {
-    if (_busy) return;
+    if (_busy || _picking) return;
+    setState(() => _picking = true);
     try {
       final picked = await _picker.pickMultipleMedia();
       if (picked.isEmpty) return;
@@ -73,6 +75,8 @@ class _ConverterHomeState extends State<ConverterHome> {
       _show('باز کردن گالری ناموفق بود: ' + (e.message ?? e.code));
     } catch (e) {
       _show('خطا در انتخاب ویدئو: ' + e.toString());
+    } finally {
+      if (mounted) setState(() => _picking = false);
     }
   }
 
@@ -192,7 +196,7 @@ class _ConverterHomeState extends State<ConverterHome> {
         Row(textDirection: TextDirection.rtl, children: [const Expanded(child: Text('فرمت فایل', textAlign: TextAlign.right)), DropdownButton<String>(value: _format, items: const [DropdownMenuItem(value: 'mp4', child: Text('MP4')), DropdownMenuItem(value: 'mkv', child: Text('MKV')), DropdownMenuItem(value: 'mov', child: Text('MOV'))], onChanged: _busy ? null : (v) { if (v != null) setState(() => _format = v); })]),
         Row(textDirection: TextDirection.rtl, children: [const Expanded(child: Text('کیفیت خروجی', textAlign: TextAlign.right)), DropdownButton<String>(value: _quality, items: const [DropdownMenuItem(value: 'low', child: Text('کم‌حجم')), DropdownMenuItem(value: 'medium', child: Text('متوسط')), DropdownMenuItem(value: 'high', child: Text('کیفیت بالا'))], onChanged: _busy ? null : (v) { if (v != null) setState(() => _quality = v); })]),
         const SizedBox(height: 14),
-        FilledButton.icon(onPressed: _busy ? null : _convert, icon: const Icon(Icons.video_library_outlined), label: const Text('انتخاب چند ویدئو از گالری'),
+        FilledButton.icon(onPressed: (_busy || _picking) ? null : _convert, icon: const Icon(Icons.video_library_outlined), label: Text(_picking ? 'در حال باز کردن گالری...' : 'انتخاب چند ویدئو از گالری'),
           style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: const Color(0xFF171717), minimumSize: const Size.fromHeight(58), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
         if (_videos.isNotEmpty) ...[
           const SizedBox(height: 16),
