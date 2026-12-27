@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
@@ -11,8 +11,9 @@ import 'package:ffmpeg_kit_flutter_new/session.dart';
 import 'package:ffmpeg_kit_flutter_new/statistics.dart';
 
 class VideoItem {
-  VideoItem(this.file);
-  final XFile file;
+  VideoItem(this.name, this.path);
+  final String name;
+  final String path;
   double progress = 0;
   String status = 'در انتظار';
 }
@@ -45,21 +46,35 @@ class _ConverterHomeState extends State<ConverterHome> {
   String _quality = 'medium';
   int _current = 0, _total = 0;
   final List<VideoItem> _videos = <VideoItem>[];
-  final ImagePicker _picker = ImagePicker();
 
   Future<void> _convert() async {
     if (_busy || _picking) return;
     setState(() => _picking = true);
     try {
-      final picked = await _picker.pickMultipleMedia();
-      if (picked.isEmpty) return;
-      const videoExtensions = <String>{'mp4','mov','mkv','m4v','3gp','webm','avi','mpeg','mpg'};
-      final videos = picked.where((f) {
-        final ext = f.name.contains('.') ? f.name.split('.').last.toLowerCase() : '';
-        return videoExtensions.contains(ext);
-      }).map((f) => VideoItem(f)).toList();
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.video,
+        allowMultiple: true,
+        withReadStream: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final temp = await getTemporaryDirectory();
+      final folder = Directory(temp.path + '/avk_selected');
+      if (!await folder.exists()) await folder.create(recursive: true);
+      final videos = <VideoItem>[];
+      for (final selected in result.files) {
+        final safeName = selected.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+        final target = File(folder.path + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + safeName);
+        if (selected.readStream != null) {
+          await selected.readStream!.pipe(target.openWrite());
+        } else if (selected.path != null && await File(selected.path!).exists()) {
+          await File(selected.path!).copy(target.path);
+        } else {
+          continue;
+        }
+        videos.add(VideoItem(selected.name, target.path));
+      }
       if (videos.isEmpty) {
-        _show('ویدئویی انتخاب نشد؛ لطفاً فقط فیلم انتخاب کن.');
+        _show('خواندن فایل‌های انتخاب‌شده ممکن نشد؛ دوباره انتخاب کن.');
         return;
       }
       if (!mounted) return;
@@ -72,7 +87,7 @@ class _ConverterHomeState extends State<ConverterHome> {
         _details = 'برای شروع تبدیل، دکمه شروع را بزن.';
       });
     } on PlatformException catch (e) {
-      _show('باز کردن گالری ناموفق بود: ' + (e.message ?? e.code));
+      _show('باز کردن انتخاب‌گر ویدئو ناموفق بود: ' + (e.message ?? e.code));
     } catch (e) {
       _show('خطا در انتخاب ویدئو: ' + e.toString());
     } finally {
@@ -104,8 +119,8 @@ class _ConverterHomeState extends State<ConverterHome> {
       for (var i = 0; i < _videos.length; i++) {
         if (!mounted) return;
         final item = _videos[i];
-        final input = item.file.path;
-        final name = item.file.name;
+        final input = item.path;
+        final name = item.name;
         if (!await File(input).exists()) {
           errors.add(name);
           item.status = 'فایل قابل خواندن نیست';
@@ -210,7 +225,7 @@ class _ConverterHomeState extends State<ConverterHome> {
               Row(textDirection: TextDirection.rtl, children: [
                 const Icon(Icons.video_file_outlined, color: gold),
                 const SizedBox(width: 8),
-                Expanded(child: Text(item.file.name, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                Expanded(child: Text(item.name, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis)),
                 Text((item.progress * 100).round().toString() + '٪', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
               ]),
               const SizedBox(height: 8),
